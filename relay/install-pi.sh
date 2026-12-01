@@ -2,13 +2,14 @@
 # Installs the whatsabove.nyc relay on a Raspberry Pi (Raspberry Pi OS / Debian) as a small,
 # locked-down background service that reaches the data APIs only through Tor.
 #
-#   sudo bash install-pi.sh /path/to/token-file
+#   sudo bash install-pi.sh /path/to/token-file https://<poller>/ingest
 #
-# Safe to run again: it updates the relay and keeps the token.
+# Safe to run again: it updates the relay and keeps the token and the endpoint.
 set -euo pipefail
 
 [ "$(id -u)" -eq 0 ] || { echo "Run with sudo: sudo bash $0 <token-file>"; exit 1; }
 TOKEN_SRC="${1:-}"
+INGEST_URL="${2:-}"
 RAW="https://raw.githubusercontent.com/credibilllhen/whatsabovenyc/main/relay/relay.py"
 
 echo "== 1/5  Token"
@@ -19,6 +20,12 @@ if [ -n "$TOKEN_SRC" ]; then
   rm -f "$TOKEN_SRC"
 fi
 [ -s /etc/whatsabove/token ] || { echo "No token yet: sudo bash $0 <token-file>"; exit 1; }
+
+if [ -n "$INGEST_URL" ]; then
+  printf 'WHATSABOVE_INGEST=%s\n' "$INGEST_URL" > /etc/whatsabove/relay.env
+  chmod 600 /etc/whatsabove/relay.env
+fi
+[ -s /etc/whatsabove/relay.env ] || { echo "No endpoint yet: sudo bash $0 <token-file> <ingest-url>"; exit 1; }
 
 echo "== 2/5  Tor (hides this network's address from the data APIs)"
 command -v tor >/dev/null || { apt-get update -qq && apt-get install -y -qq tor; }
@@ -45,6 +52,7 @@ After=network-online.target tor.service
 ExecStart=/usr/bin/python3 -I /opt/whatsabove-relay/relay.py
 Environment=RELAY_PROXY=http://127.0.0.1:9080 RELAY_CITIES=nyc,boston PYTHONUNBUFFERED=1
 LoadCredential=token:/etc/whatsabove/token
+EnvironmentFile=/etc/whatsabove/relay.env
 Restart=always
 RestartSec=15
 

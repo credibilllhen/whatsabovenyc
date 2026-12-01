@@ -11,8 +11,8 @@ The free APIs refuse Cloudflare's shared addresses but answer home connections.
 The first run creates a token in ~/.whatsabove-relay-token and tells you where to paste it.
 Standard library only; runs on macOS or a Raspberry Pi. Ctrl+C stops it.
 
-Settings (environment variables, all optional):
-    WHATSABOVE_INGEST   where to send data (default: the poller's /ingest URL)
+Settings (environment variables):
+    WHATSABOVE_INGEST   where to send data: the poller's /ingest URL (required)
     RELAY_CITIES        which cities to feed, comma-separated: nyc, boston (default nyc)
     RELAY_SECONDS       how often to fetch (default 10)
     RELAY_PROXY         send the API requests through this HTTP proxy, e.g. Tor's
@@ -37,7 +37,9 @@ from pathlib import Path
 RADIUS_NM = 40
 CENTERS = {"nyc": (40.70, -73.92), "boston": (42.36, -71.01)}  # must match the poller's
 CITIES = [c.strip() for c in os.environ.get("RELAY_CITIES", "nyc").split(",") if c.strip() in CENTERS] or ["nyc"]
-INGEST = os.environ.get("WHATSABOVE_INGEST", "https://whatsabove-poller.sasha-henry-10.workers.dev/ingest")
+INGEST = os.environ.get("WHATSABOVE_INGEST", "").strip()
+if not INGEST:
+    sys.exit("Set WHATSABOVE_INGEST to the poller's /ingest URL.")
 EVERY = max(5, int(os.environ.get("RELAY_SECONDS", "10")))
 _cred = os.environ.get("CREDENTIALS_DIRECTORY")  # set by systemd's LoadCredential
 TOKEN_FILE = Path(os.environ.get("RELAY_TOKEN_FILE") or (Path(_cred) / "token" if _cred else Path.home() / ".whatsabove-relay-token"))

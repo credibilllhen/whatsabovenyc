@@ -45,36 +45,6 @@ every aircraft within 40 nm. Ground traffic and anything below 50 ft is dropped 
 5. Push to `main`, or run both workflows from the *Actions* tab. The poller starts within a
    minute of its first deploy. Check it at `https://whatsabove-poller.<your-subdomain>.workers.dev/status`, or open `https://data.whatsabove.nyc/live.json` (`t` is the time of the last poll).
 
-## Home relay (where the live data comes from)
-
-The free ADS-B APIs refuse requests from Cloudflare's shared addresses, so the poller can't
-fetch the data itself. A small script on a computer at home (a Mac now, a Raspberry Pi later)
-fetches it every 10 seconds and sends it to the poller, which does everything else. If the relay
-goes quiet for 25 seconds, the poller tries the APIs itself again.
-
-1. Run it once: `python3 relay/relay.py`. It creates a token in `~/.whatsabove-relay-token`.
-2. In GitHub, *Settings > Secrets and variables > Actions*, add `INGEST_TOKEN` with that token.
-3. *Actions > Deploy poller > Run workflow*.
-4. Leave the relay running. It prints a line every five minutes. Check
-   `https://whatsabove-poller.sasha-henry-10.workers.dev/status`, which should name the relay's source.
-
-It uses only the Python standard library and sends about 15 KB per update.
-
-**On a Raspberry Pi**, `relay/install-pi.sh` sets it up as a background service that starts on
-boot, uses at most 10% of one core and 64 MB, runs as a throwaway locked-down user, and reaches
-the data APIs only through Tor, so they never see your address (or anything naming the site).
-Copy your token to the Pi, then:
-
-    curl -fsSLO https://raw.githubusercontent.com/credibilllhen/whatsabovenyc/main/relay/install-pi.sh
-    sudo bash install-pi.sh ~/whatsabove-token
-
-Log: `journalctl -u whatsabove-relay -f`.
-
-**Two cities.** The same poller serves whatsabove.boston. It runs a separate instance per city
-(`?city=boston` on `/ingest`, `/status` and `/live.json`), Boston's approaches are in
-`worker/cities/boston-approaches.json`, and Boston's files are in the same bucket under `boston/`.
-The Pi installer sets `RELAY_CITIES=nyc,boston`, so one relay feeds both.
-
 ## Settings
 
 In `worker/wrangler.toml`:
